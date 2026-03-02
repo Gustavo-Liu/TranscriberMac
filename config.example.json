@@ -1,0 +1,11 @@
+{
+  "hotkey": { "modifiers": ["alt", "cmd"], "key": "r" },
+  "whisper": { "model": "whisper-1", "language": null },
+  "refinement": {
+    "enabled": false,
+    "model": "gpt-4o-mini",
+    "system_prompt": "Clean up this transcription. Fix grammar and punctuation, remove filler words. Output only the cleaned text."
+  },
+  "audio": { "sample_rate": 16000, "channels": 1, "temp_file": "/tmp/localtranscribe.wav" },
+  "ui": { "show_preview_notification": true, "preview_truncate_chars": 80 }
+}

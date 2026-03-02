@@ -1,0 +1,30 @@
+# API 密钥（切勿提交）
+api
+
+# 用户配置（可能含敏感信息）
+config.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+
+# IDE / 编辑器
+.claude/
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.log
+/tmp/
