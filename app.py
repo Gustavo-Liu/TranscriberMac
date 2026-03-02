@@ -11,11 +11,11 @@ from hotkey import GlobalHotkeyListener
 from notifier import notify_error, notify_info, notify_ready
 from recorder import AudioRecorder
 from refiner import LLMRefiner
+from spinner import StatusBarSpinner
 from transcriber import WhisperTranscriber
 
 ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
 ICON_IDLE = os.path.join(ASSETS_DIR, "icon_idle.png")
-ICON_RECORDING = os.path.join(ASSETS_DIR, "icon_recording.png")
 
 
 class LocalTranscribeApp(rumps.App):
@@ -39,6 +39,11 @@ class LocalTranscribeApp(rumps.App):
 
         if self._api_key:
             self._init_api_clients()
+
+        # Status bar spinner (NSStatusItem resolved lazily on first start())
+        self._spinner = StatusBarSpinner(
+            self, ICON_IDLE if os.path.exists(ICON_IDLE) else None
+        )
 
         # Build menu once — never rebuilt, items updated in-place
         self._refinement_item = rumps.MenuItem(
@@ -83,16 +88,6 @@ class LocalTranscribeApp(rumps.App):
         key = self._cfg.hotkey.key.upper()
         return f"{mods}{key}"
 
-    def _set_icon(self, icon_path) -> None:
-        """Thread-safe icon update — dispatches to main thread via AppKit."""
-        try:
-            from Foundation import NSOperationQueue
-            NSOperationQueue.mainQueue().addOperationWithBlock_(
-                lambda: setattr(self, "icon", icon_path)
-            )
-        except Exception:
-            self.icon = icon_path
-
     # ------------------------------------------------------------------
     # Hotkey toggle logic
     # ------------------------------------------------------------------
@@ -117,9 +112,10 @@ class LocalTranscribeApp(rumps.App):
 
         try:
             self._recorder.start()
-            self._set_icon(ICON_RECORDING if os.path.exists(ICON_RECORDING) else None)
+            self._spinner.start()
         except Exception as e:
             self._pipeline_lock.release()
+            self._spinner.stop()
             notify_error(f"Failed to start recording: {e}")
 
     def _stop_and_process(self) -> None:
@@ -131,10 +127,7 @@ class LocalTranscribeApp(rumps.App):
             notify_error(f"Failed to stop recording: {e}")
             return
 
-        # Restore idle icon
-        self._set_icon(ICON_IDLE if os.path.exists(ICON_IDLE) else None)
-
-        # Run pipeline in background thread (lock already held)
+        # Run pipeline in background thread (lock already held; spinner keeps running)
         t = threading.Thread(target=self._run_pipeline, args=(audio_path,), daemon=True)
         t.start()
 
@@ -160,6 +153,7 @@ class LocalTranscribeApp(rumps.App):
         except Exception as e:
             notify_error(f"Pipeline error: {e}")
         finally:
+            self._spinner.stop()
             self._pipeline_lock.release()
             # Clean up temp file
             try:

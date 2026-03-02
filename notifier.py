@@ -1,10 +1,17 @@
-"""macOS system notifications via rumps."""
+"""macOS system notifications via osascript."""
 
-import rumps
+import subprocess
 
 from config import UIConfig
 
 APP_NAME = "LocalTranscribe"
+
+
+def _osascript_notify(title: str, subtitle: str, message: str) -> None:
+    safe_msg = message.replace('"', '\\"').replace("'", "\\'")
+    safe_sub = subtitle.replace('"', '\\"')
+    script = f'display notification "{safe_msg}" with title "{title}" subtitle "{safe_sub}"'
+    subprocess.run(["osascript", "-e", script], capture_output=True)
 
 
 def notify_ready(text: str, config: UIConfig) -> None:
@@ -16,29 +23,14 @@ def notify_ready(text: str, config: UIConfig) -> None:
     if len(text) > config.preview_truncate_chars:
         preview = text[: config.preview_truncate_chars] + "..."
 
-    rumps.notification(
-        title=APP_NAME,
-        subtitle="Transcription copied to clipboard",
-        message=preview,
-        sound=True,
-    )
+    _osascript_notify(APP_NAME, "Transcription copied to clipboard", preview)
 
 
 def notify_error(message: str) -> None:
     """Send an error notification."""
-    rumps.notification(
-        title=APP_NAME,
-        subtitle="Error",
-        message=message,
-        sound=False,
-    )
+    _osascript_notify(APP_NAME, "Error", message)
 
 
 def notify_info(subtitle: str, message: str = "") -> None:
     """Send an informational notification."""
-    rumps.notification(
-        title=APP_NAME,
-        subtitle=subtitle,
-        message=message,
-        sound=False,
-    )
+    _osascript_notify(APP_NAME, subtitle, message)
