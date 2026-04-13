@@ -27,7 +27,8 @@ class RefinementConfig:
     model: str = "gpt-4o-mini"
     system_prompt: str = (
         "Clean up this transcription. Fix grammar and punctuation, "
-        "remove filler words. Output only the cleaned text."
+        "remove filler words. If the text is in Chinese, output in Simplified Chinese (简体中文) only. "
+        "Output only the cleaned text."
     )
 
 
@@ -75,7 +76,8 @@ def _dict_to_config(data: dict) -> AppConfig:
         system_prompt=refinement_data.get(
             "system_prompt",
             "Clean up this transcription. Fix grammar and punctuation, "
-            "remove filler words. Output only the cleaned text.",
+            "remove filler words. If the text is in Chinese, output in Simplified Chinese (简体中文) only. "
+            "Output only the cleaned text.",
         ),
     )
     audio = AudioConfig(

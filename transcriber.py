@@ -21,7 +21,7 @@ class WhisperTranscriber:
             if self._config.language:
                 kwargs["language"] = self._config.language
 
-            result = self._client.audio.transcriptions.create(**kwargs)
+            result = self._client.audio.transcriptions.create(**kwargs, timeout=60.0)
 
         # response_format="text" returns a plain string
         if isinstance(result, str):

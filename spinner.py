@@ -69,6 +69,8 @@ class _SpinnerController(NSObject):
         self._rumps_app = rumps_app
         if idle_icon_path:
             self._idle_image = NSImage.alloc().initWithContentsOfFile_(idle_icon_path)
+        # Pre-generate frames at setup time so first recording starts instantly
+        self._frames = _build_frames()
 
     @objc.python_method
     def _get_button(self):
@@ -106,7 +108,7 @@ class _SpinnerController(NSObject):
 
     @objc.python_method
     def _start_main(self) -> None:
-        if self._frames is None:
+        if self._frames is None:  # fallback if setup() was skipped
             self._frames = _build_frames()
         if self._timer:
             self._timer.invalidate()

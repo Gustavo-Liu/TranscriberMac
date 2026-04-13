@@ -23,6 +23,7 @@ class LLMRefiner:
                     {"role": "user", "content": raw_text},
                 ],
                 temperature=0.3,
+                timeout=30.0,
             )
             refined = response.choices[0].message.content
             return refined.strip() if refined else raw_text

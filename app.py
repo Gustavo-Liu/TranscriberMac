@@ -140,14 +140,18 @@ class LocalTranscribeApp(rumps.App):
                 notify_error("Transcription returned empty result.")
                 return
 
-            # 2. Optionally refine
-            if self._refiner:
-                text = self._refiner.refine(text)
-
-            # 3. Copy to clipboard
+            # 2. Copy raw transcription immediately so it's available ASAP
             copy_to_clipboard(text)
 
-            # 4. Notify
+            # 3. Optionally refine — notify user while waiting
+            if self._refiner and self._cfg.refinement.enabled:
+                notify_info("Transcribed — refining with LLM...")
+                refined = self._refiner.refine(text)
+                if refined:
+                    text = refined
+                    copy_to_clipboard(text)
+
+            # 4. Final notification
             notify_ready(text, self._cfg.ui)
 
         except Exception as e:

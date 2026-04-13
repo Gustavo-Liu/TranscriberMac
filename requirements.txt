@@ -6,3 +6,7 @@ openai>=2.0.0
 numpy>=1.24.0
 soundfile>=0.12.0
 scipy>=1.10.0
+# Web server (optional — for browser-based UI)
+fastapi>=0.110.0
+uvicorn>=0.29.0
+python-multipart>=0.0.9

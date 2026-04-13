@@ -25,6 +25,12 @@ env/
 .DS_Store
 Thumbs.db
 
+# 构建产物
+*.app/
+
+# 大文件
+*.gif
+
 # 临时文件
 *.log
 /tmp/
