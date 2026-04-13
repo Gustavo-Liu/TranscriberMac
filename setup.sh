@@ -9,20 +9,64 @@ cd "$SCRIPT_DIR"
 echo "==> LocalTranscribe Setup"
 echo ""
 
-# Check Python 3
-if ! command -v python3 &>/dev/null; then
-    echo "ERROR: python3 not found. Install Python 3.9+ from https://python.org"
+# --- Find a working Python 3 with SSL support ---
+
+find_python() {
+    # Prefer Homebrew Python (always has SSL), then system python3
+    local candidates=(
+        /opt/homebrew/bin/python3
+        /usr/local/bin/python3
+        python3
+    )
+    for py in "${candidates[@]}"; do
+        if command -v "$py" &>/dev/null; then
+            # Check SSL module
+            if "$py" -c "import ssl" 2>/dev/null; then
+                echo "$py"
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+PYTHON=$(find_python) || {
+    echo "ERROR: No Python 3 with SSL support found."
+    echo ""
+    echo "Your current python3 is missing the ssl module, which pip needs"
+    echo "to download packages from PyPI."
+    echo ""
+    echo "Fix: install Python via Homebrew (includes SSL by default):"
+    echo "  brew install python@3.10"
+    echo ""
+    echo "If you use pyenv, rebuild with OpenSSL linked:"
+    echo "  brew install openssl"
+    echo "  PYTHON_CONFIGURE_OPTS=\"--with-openssl=\$(brew --prefix openssl)\" pyenv install 3.10"
     exit 1
+}
+
+PYTHON_VERSION=$("$PYTHON" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
+echo "Python: $PYTHON (version $PYTHON_VERSION)"
+
+# --- Create virtual environment ---
+
+VENV_DIR="$SCRIPT_DIR/.venv"
+if [ ! -d "$VENV_DIR" ]; then
+    echo ""
+    echo "==> Creating virtual environment..."
+    "$PYTHON" -m venv "$VENV_DIR"
 fi
 
-PYTHON_VERSION=$(python3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
-echo "Python version: $PYTHON_VERSION"
+# Activate venv
+source "$VENV_DIR/bin/activate"
+echo "Using venv: $VENV_DIR"
 
-# Install/upgrade pip packages
+# --- Install dependencies ---
+
 echo ""
 echo "==> Installing Python dependencies..."
-python3 -m pip install --upgrade pip --quiet
-python3 -m pip install -r requirements.txt
+pip install --upgrade pip --quiet
+pip install -r requirements.txt
 
 echo ""
 echo "==> Checking icon assets..."
@@ -31,61 +75,45 @@ mkdir -p assets
 # Generate placeholder icons using Python if Pillow is available
 python3 - <<'PYEOF'
 import os
-import sys
 
-assets_dir = os.path.join(os.path.dirname(os.path.abspath(".")), "assets")
-# Resolve to current dir's assets
 assets_dir = os.path.join(os.getcwd(), "assets")
 
 try:
     from PIL import Image, ImageDraw
-    print("  Pillow available — generating icons...")
 
     def make_icon(path, color, dot_color=None):
         size = 44
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
-
-        # Microphone body
         body_x1, body_y1 = 14, 4
         body_x2, body_y2 = 30, 24
         draw.rounded_rectangle(
-            [body_x1, body_y1, body_x2, body_y2],
-            radius=8,
-            fill=color,
+            [body_x1, body_y1, body_x2, body_y2], radius=8, fill=color
         )
-
-        # Stand / arm
         draw.arc([8, 16, 36, 36], start=0, end=180, fill=color, width=2)
         draw.line([22, 34, 22, 40], fill=color, width=2)
         draw.line([16, 40, 28, 40], fill=color, width=2)
-
-        # Red dot for recording state
         if dot_color:
             draw.ellipse([32, 2, 42, 12], fill=dot_color)
-
         img = img.resize((22, 22), Image.LANCZOS)
         img.save(path)
         print(f"  Created: {path}")
 
     idle_path = os.path.join(assets_dir, "icon_idle.png")
     rec_path = os.path.join(assets_dir, "icon_recording.png")
-
     if not os.path.exists(idle_path):
         make_icon(idle_path, color=(0, 0, 0, 220))
     if not os.path.exists(rec_path):
         make_icon(rec_path, color=(0, 0, 0, 220), dot_color=(220, 50, 50, 255))
 
 except ImportError:
-    print("  Pillow not available — creating minimal 1x1 placeholder icons")
-    # Write a tiny valid 22x22 PNG (white square with transparency)
+    print("  Pillow not available — creating minimal placeholder icons")
     import struct, zlib
 
     def minimal_png(path, r, g, b):
         def chunk(name, data):
             c = zlib.crc32(name + data) & 0xFFFFFFFF
             return struct.pack(">I", len(data)) + name + data + struct.pack(">I", c)
-
         w, h = 22, 22
         ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
         raw = b""
@@ -112,11 +140,10 @@ PYEOF
 echo ""
 echo "==> Checking api file..."
 if [ ! -f "api" ]; then
-    echo "  Creating api file template..."
     cat > api <<'EOF'
 OPEN_AI_API_KEY = sk-your-openai-api-key-here
 EOF
-    echo "  Edit 'api' and replace with your actual OpenAI API key."
+    echo "  Created api file template. Edit it with your actual OpenAI API key."
 else
     echo "  api file found."
 fi
@@ -132,6 +159,6 @@ echo "  2. Grant Accessibility permission to Terminal (or python3):"
 echo "     System Settings > Privacy & Security > Accessibility"
 echo ""
 echo "  3. Run the app:"
-echo "     python3 main.py"
+echo "     source .venv/bin/activate && python3 main.py"
 echo ""
-echo "  4. Press Option+Cmd+R to start/stop recording."
+echo "  4. Press Ctrl+Option+M to start/stop recording."
